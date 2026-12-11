@@ -1,0 +1,12 @@
+@import url("electronique.css");
+
+.source-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.source-note a {
+    color: var(--purple);
+    font-weight: 700;
+}

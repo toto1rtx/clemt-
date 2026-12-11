@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Explication détaillée du fonctionnement du firmware ESP-Drone d'Espressif, de son démarrage aux corrections envoyées aux moteurs.">
+    <title>Le firmware d'ESP-Drone | Projet Drone</title>
+    <link rel="stylesheet" href="firmware-esp-drone.css">
+</head>
+<body>
+    <nav class="navigation" aria-label="Navigation principale">
+        <a href="index.html">Accueil</a>
+        <a href="programmation.html">Programmation</a>
+        <a href="esp-drone.html">ESP-Drone</a>
+        <a href="#firmware" aria-current="page">Son firmware</a>
+        <a href="contact.html">Contact</a>
+    </nav>
+
+    <header class="hero">
+        <div class="hero-content">
+            <span class="eyebrow">LE LOGICIEL EMBARQUÉ D'ESPRESSIF</span>
+            <h1>Le firmware<br><span>d'ESP-Drone</span></h1>
+            <p>
+                Le trajet complet d'une consigne : du Wi-Fi aux capteurs,
+                du calcul de stabilisation jusqu'aux moteurs.
+            </p>
+            <a class="button" href="#detail">Suivre le fonctionnement détaillé <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-mark" aria-hidden="true">CODE</div>
+    </header>
+
+    <main>
+        <section class="intro section-wrap" id="firmware">
+            <div class="intro-copy">
+                <span class="section-kicker">UN PROGRAMME POUR VOLER</span>
+                <h2>Qu'est-ce que le firmware ?</h2>
+                <p>
+                    Le firmware est le logiciel installé dans le microcontrôleur du drone.
+                    Il démarre avec la carte et coordonne les commandes du pilote,
+                    les capteurs et les moteurs.
+                </p>
+                <p>
+                    ESP-Drone est un projet open source d'Espressif. Son firmware utilise
+                    ESP-IDF, le framework d'Espressif, et reprend une partie du cœur de vol
+                    du projet open source Crazyflie.
+                </p>
+            </div>
+            <figure class="image-card">
+                <a href="https://github.com/espressif/esp-drone/blob/master/docs/_static/espdrone_s2_v1_2_2.png" target="_blank" rel="noopener noreferrer">
+                    <img src="https://raw.githubusercontent.com/espressif/esp-drone/master/docs/_static/espdrone_s2_v1_2_2.png" alt="Drone ESP-Drone présenté dans le dépôt officiel d'Espressif" loading="lazy">
+                </a>
+                <figcaption class="source-note">
+                    Photo du drone : <a href="https://github.com/espressif/esp-drone" target="_blank" rel="noopener noreferrer">dépôt officiel ESP-Drone d'Espressif</a>
+                </figcaption>
+            </figure>
+        </section>
+
+        <section class="components" id="cycle">
+            <div class="section-wrap">
+                <div class="section-heading">
+                    <span class="section-kicker">VUE D'ENSEMBLE</span>
+                    <h2>Des commandes aux moteurs</h2>
+                    <p>Le firmware exécute en continu une boucle de mesure et de correction.</p>
+                </div>
+                <div class="component-grid">
+                    <article class="component-card">
+                        <span class="component-number">01</span>
+                        <h3>Démarrer</h3>
+                        <p>Il initialise la mémoire, vérifie que la carte correspond à la configuration et lance les tâches du drone.</p>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">02</span>
+                        <h3>Recevoir les consignes</h3>
+                        <p>L'application ou la manette transmet quatre consignes principales : roulis, tangage, lacet et poussée.</p>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">03</span>
+                        <h3>Lire les capteurs</h3>
+                        <p>Le gyroscope et l'accéléromètre mesurent les rotations et accélérations pour estimer l'attitude du drone.</p>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">04</span>
+                        <h3>Stabiliser et agir</h3>
+                        <p>Les contrôleurs calculent les corrections. Le mélangeur les répartit entre les quatre moteurs.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="design section-wrap">
+            <figure class="image-card design-image">
+                <a href="https://github.com/espressif/esp-drone/blob/master/docs/_static/General-framework-of-the-stabilization-structure-of-the-crazyflie-with-setpoint-handling.png" target="_blank" rel="noopener noreferrer">
+                    <img src="https://raw.githubusercontent.com/espressif/esp-drone/master/docs/_static/General-framework-of-the-stabilization-structure-of-the-crazyflie-with-setpoint-handling.png" alt="Schéma de principe de la stabilisation et du traitement des consignes du firmware ESP-Drone" loading="lazy">
+                </a>
+                <figcaption class="source-note">
+                    Schéma du contrôle de vol : <a href="https://github.com/espressif/esp-drone" target="_blank" rel="noopener noreferrer">documentation du projet ESP-Drone</a>
+                </figcaption>
+            </figure>
+            <div class="design-copy">
+                <span class="section-kicker">LA STABILISATION</span>
+                <h2>Le programme corrige l'équilibre</h2>
+                <p>
+                    Le pilote donne une consigne. Les capteurs indiquent comment le drone
+                    bouge réellement. Le contrôleur de vol compare ces deux informations
+                    et corrige les moteurs pour réduire l'écart.
+                </p>
+                <p>
+                    ESP-Drone propose un mode de stabilisation. Des fonctions comme le
+                    maintien de hauteur ou de position nécessitent des capteurs et cartes
+                    complémentaires.
+                </p>
+            </div>
+        </section>
+
+        <section class="components" id="detail">
+            <div class="section-wrap">
+                <div class="section-heading">
+                    <span class="section-kicker">LE DÉROULEMENT DANS LE CODE</span>
+                    <h2>Ce que fait chaque partie du firmware</h2>
+                    <p>Les noms de fichiers ci-dessous viennent du dépôt officiel ESP-Drone.</p>
+                </div>
+                <div class="component-grid">
+                    <article class="component-card">
+                        <span class="component-number">01 · DÉMARRAGE</span>
+                        <h3>Initialiser la carte</h3>
+                        <p><code>app_main()</code> prépare la mémoire non volatile utilisée notamment par le Wi-Fi. Il initialise ensuite la plateforme et lance le système. Si la configuration matérielle ne convient pas, l'initialisation s'arrête au lieu de poursuivre le vol.</p>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/main/main.c" target="_blank" rel="noopener noreferrer">Voir main.c ↗</a>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">02 · TÂCHES</span>
+                        <h3>Préparer le vol</h3>
+                        <p>Le firmware démarre plusieurs tâches FreeRTOS. La tâche de stabilisation attend que le système soit prêt, vérifie les capteurs et attend leur calibration. Si le test critique des capteurs échoue, elle coupe les moteurs et ne démarre pas la stabilisation.</p>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/stabilizer.c" target="_blank" rel="noopener noreferrer">Voir stabilizer.c ↗</a>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">03 · RADIO</span>
+                        <h3>Recevoir la commande</h3>
+                        <p>Le téléphone ou le contrôleur communique avec le drone en Wi-Fi. Le module radio transforme les paquets en messages internes (CRTP); le module de commande garde la consigne à appliquer. Les axes sont le roulis, le tangage, le lacet et la poussée. Si les commandes cessent, un délai de sécurité empêche de garder indéfiniment une ancienne consigne.</p>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/hal/src/wifilink.c" target="_blank" rel="noopener noreferrer">Voir wifilink.c ↗</a>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/commander.c" target="_blank" rel="noopener noreferrer">Voir commander.c ↗</a>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">04 · MESURES</span>
+                        <h3>Comprendre le mouvement</h3>
+                        <p>Le MPU6050 fournit les mesures du gyroscope et de l'accéléromètre. Le gyroscope mesure la vitesse de rotation; l'accéléromètre mesure les accélérations et donne une référence liée à la gravité. Après calibration et filtrage, l'estimateur combine ces informations pour calculer l'inclinaison du drone.</p>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/hal/src/sensors_mpu6050_hm5883L_ms5611.c" target="_blank" rel="noopener noreferrer">Voir le pilote du capteur ↗</a>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/estimator_complementary.c" target="_blank" rel="noopener noreferrer">Voir l'estimateur ↗</a>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">05 · CORRECTION</span>
+                        <h3>Calculer l'équilibre</h3>
+                        <p>Le contrôleur PID compare l'inclinaison demandée à celle mesurée. Une première correction calcule la vitesse de rotation souhaitée; une seconde compare cette vitesse à celle lue par le gyroscope et calcule les corrections de roulis, tangage et lacet.</p>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/controller_pid.c" target="_blank" rel="noopener noreferrer">Voir controller_pid.c ↗</a>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/attitude_pid_controller.c" target="_blank" rel="noopener noreferrer">Voir les correcteurs PID ↗</a>
+                    </article>
+                    <article class="component-card">
+                        <span class="component-number">06 · MOTEURS</span>
+                        <h3>Répartir la puissance</h3>
+                        <p>Le module de répartition combine la poussée générale avec les corrections calculées. Il augmente ou diminue séparément la commande de chaque moteur, limite les valeurs et transmet les sorties M1 à M4 aux pilotes moteurs.</p>
+                        <a class="source-link" href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/power_distribution_stock.c" target="_blank" rel="noopener noreferrer">Voir power_distribution_stock.c ↗</a>
+                    </article>
+                </div>
+                <p class="context-note">
+                    PID signifie « proportionnel, intégral, dérivé ». En simplifiant : le terme proportionnel réagit à l'erreur actuelle, l'intégral tient compte d'une erreur qui dure, et le dérivé réagit à la rapidité avec laquelle l'erreur change. Le réglage de ces trois termes influence la stabilité et la réactivité du drone.
+                </p>
+                <p class="context-note">
+                    Les tâches et les calculs ne tournent pas tous à la même fréquence :
+                    le code de stabilisation indique une boucle principale à 1 000 Hz dans
+                    la configuration standard, et 500 Hz avec certains estimateurs. Les
+                    fréquences exactes dépendent donc de la configuration du firmware.
+                </p>
+            </div>
+        </section>
+
+        <section class="design section-wrap">
+            <div class="design-copy">
+                <span class="section-kicker">LA BOUCLE EN VERSION SIMPLIFIÉE</span>
+                <h2>Le programme recommence ces actions</h2>
+                <p>
+                    Cette représentation résume la logique du firmware sans reprendre
+                    son code source ligne par ligne. La boucle tourne très vite pour
+                    corriger les petits mouvements du drone.
+                </p>
+                <p>
+                    Si le drone n'est pas armé, si l'arrêt d'urgence est activé ou si
+                    le test des capteurs échoue, le firmware n'envoie pas de puissance
+                    normale aux moteurs.
+                </p>
+            </div>
+            <pre class="code-flow"><code>au démarrage :
+    initialiser la carte et le Wi-Fi
+    vérifier les capteurs et attendre leur calibration
+    si un test critique échoue :
+        couper les moteurs et arrêter la stabilisation
+
+tant que le drone fonctionne :
+    recevoir la dernière consigne du pilote
+    lire le gyroscope et l'accéléromètre
+    estimer l'inclinaison du drone
+    calculer les corrections avec les contrôleurs PID
+    si le drone est armé et sans arrêt d'urgence :
+        répartir poussée et corrections entre M1, M2, M3 et M4
+    sinon :
+        couper les moteurs</code></pre>
+        </section>
+
+        <section class="sources components" id="sources">
+            <div class="section-wrap">
+                <div class="section-heading">
+                    <span class="section-kicker">SOURCES ET CRÉDITS</span>
+                    <h2>Les documents d'origine</h2>
+                    <p>Les photos, le schéma et les explications sont tirés des ressources publiques d'Espressif.</p>
+                </div>
+                <ul class="source-list">
+                    <li><a href="https://github.com/espressif/esp-drone" target="_blank" rel="noopener noreferrer">Dépôt officiel ESP-Drone</a> : code source, photo du drone et présentation du projet.</li>
+                    <li><a href="https://github.com/espressif/esp-drone/blob/master/main/main.c" target="_blank" rel="noopener noreferrer">Fichier main.c</a> : démarrage du firmware, initialisation de la mémoire et lancement du système.</li>
+                    <li><a href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/stabilizer.c" target="_blank" rel="noopener noreferrer">Fichier stabilizer.c</a> : boucle principale de stabilisation, estimation, consignes, contrôleur et arrêt de sécurité.</li>
+                    <li><a href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/controller_pid.c" target="_blank" rel="noopener noreferrer">Fichiers des contrôleurs</a> : comparaison des consignes et des mesures pour calculer les corrections.</li>
+                    <li><a href="https://github.com/espressif/esp-drone/blob/master/components/core/crazyflie/modules/src/power_distribution_stock.c" target="_blank" rel="noopener noreferrer">Fichier power_distribution_stock.c</a> : répartition des commandes vers les quatre moteurs.</li>
+                    <li><a href="https://docs.espressif.com/projects/espressif-esp-drone/en/latest/gettingstarted.html" target="_blank" rel="noopener noreferrer">Guide de démarrage ESP-Drone</a> : pilotage Wi-Fi, capteurs, modes de vol et rôles des cartes.</li>
+                    <li><a href="https://github.com/espressif/esp-drone/blob/master/docs/_static/General-framework-of-the-stabilization-structure-of-the-crazyflie-with-setpoint-handling.png" target="_blank" rel="noopener noreferrer">Schéma de stabilisation</a> : illustration du traitement des consignes et de la stabilisation.</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="closing">
+            <div class="closing-content">
+                <span class="section-kicker">À RETENIR</span>
+                <h2>Le firmware transforme des mesures en corrections.</h2>
+                <p>ESP-Drone nous aide à comprendre comment un logiciel embarqué peut piloter et stabiliser un drone.</p>
+                <a class="button" href="esp-drone.html">Retour à la présentation d'ESP-Drone</a>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <a href="index.html" class="footer-logo">NOTRE <strong>DRONE.</strong></a>
+        <p>Programmation embarquée et projet ESP-Drone</p>
+        <p>© 2026-2027 — Projet Drone</p>
+    </footer>
+</body>
+</html>
